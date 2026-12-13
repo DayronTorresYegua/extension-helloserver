@@ -25,6 +25,13 @@ public class HelloController {
         return Map.of("message", "Hola desde el servidor");
     }
 
+    @GetMapping("/api/info")
+    Map<String, String> info() {
+        return Map.of(
+                "application", "hello-server",
+                "purpose", "observe-server-execution");
+    }
+
     @GetMapping("/health")
     Map<String, String> health() {
         return Map.of("status", "UP");
