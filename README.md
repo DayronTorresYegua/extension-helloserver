@@ -4,51 +4,85 @@
 
 Demostrar que el entorno es reproducible y realizar un cambio HTTP mínimo guiado por una prueba. La actividad no evalúa todavía diseño REST, persistencia ni seguridad de acceso.
 
-## Punto de partida
+## Entorno y línea base
 
-Copia o clona [Hello Server](../../02-ejemplos/hello-server/README.md) en tu espacio de trabajo. No trabajes dentro del ejemplo compartido.
-
-Comprueba la línea base:
+El proyecto está en [hello-server](hello-server/README.md). Verifiqué Java
+25.0.5.0.3, Maven 3.9.11 mediante el Wrapper y Spring Boot 4.0.5. Los comandos
+de Maven se ejecutan desde `hello-server/`.
 
 ```bash
 ./mvnw --version
 ./mvnw test
 ```
 
-Debes obtener Java 25, Maven Wrapper 3.9.11 y tres pruebas verdes.
+```text
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+```
 
 ## Incremento 1 - prueba roja
 
-Añade una prueba MockMvc para `GET /api/info` que exija:
+En el commit `78d580a` añadí `servesApplicationInfo`. La prueba usa MockMvc
+para comprobar el estado `200`, el tipo JSON y los valores de `application`
+y `purpose`.
 
-- estado `200`;
-- `Content-Type` compatible con JSON;
-- `application` igual a `hello-server`;
-- `purpose` igual a `observe-server-execution`.
+```bash
+./mvnw --offline '-Dtest=HelloControllerTest#servesApplicationInfo' test
+```
 
-Ejecuta solo la prueba nueva y conserva la salida RED textual y breve. El fallo debe deberse a que el endpoint aún no existe, no a un error de compilación.
+```text
+Status expected:<200> but was:<404>
+Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+```
+
+La prueba compiló y falló porque la ruta todavía no existía.
 
 ## Incremento 2 - implementación mínima
 
-Implementa `GET /api/info` en `HelloController` devolviendo exactamente el contrato probado. No añadas dependencias, capas, base de datos ni configuración adicional.
-
-Ejecuta:
+En el commit `0345e86` añadí `GET /api/info` a `HelloController`. El método
+devuelve un `Map` con `application` igual a `hello-server` y `purpose` igual a
+`observe-server-execution`.
 
 ```bash
 ./mvnw test
 ```
 
-Las cuatro pruebas deben quedar verdes.
+```text
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+```
 
 ## Incremento 3 - evidencia HTTP
 
-Arranca la aplicación y ejecuta:
+Arranca la aplicación en una terminal y haz la petición en otra.
 
 ```bash
+./mvnw spring-boot:run
 curl --include http://localhost:8080/api/info
 ```
 
-Explica el recorrido desde Tomcat embebido hasta el conversor JSON y por qué el mapa Java no se envía por la red como un objeto Java.
+Para recoger esta salida usé el puerto 8081 porque el 8080 estaba ocupado.
+
+```bash
+./mvnw spring-boot:run '-Dspring-boot.run.arguments=--server.address=127.0.0.1 --server.port=8081'
+curl --include http://localhost:8081/api/info
+```
+
+Fragmento de la respuesta HTTP obtenida.
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+Content-Length: 67
+
+{"purpose":"observe-server-execution","application":"hello-server"}
+```
+
+Tomcat embebido recibe la petición HTTP y se la pasa a `DispatcherServlet`.
+Spring MVC busca el método asociado a `GET /api/info` y llama a
+`HelloController.info()`. El método devuelve un `Map` que vive en la memoria
+de la JVM. Como el controlador tiene `@RestController`, Spring usa el
+conversor JSON de Jackson para serializar el mapa y escribir los bytes del
+JSON en el cuerpo de la respuesta. `curl` recibe esos bytes junto al estado
+y las cabeceras HTTP.
 
 ## Entrega
 
